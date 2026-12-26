@@ -8,10 +8,11 @@
 //      some upside if the window trends up from the open without committing to a basket
 //      before any trend is visible.
 //   2. Momentum rotation: every 6 bars from bar 18, rank the universe by trailing 18-bar
-//      return (exact bigint cross-multiplication). The top 4 with a positive return are
+//      return (exact bigint cross-multiplication). The top 4 clearing a +0.5% return are
 //      the wanted set; new entries are sized at 24% of equity (under the 25% weight cap),
 //      split against available cash. A held name outside the wanted set is sold whole when
-//      its 18-bar return is below -0.5% (hysteresis band avoids churn on noise).
+//      its 18-bar return is below -1% (hysteresis band avoids churn on noise; dev-window
+//      fees were larger than net PnL, so the band was widened from -0.5% on revision).
 //   3. Risk caps: a 5% trailing stop from each position's peak close (checked every bar),
 //      a 12-bar cooldown after a stop-out and 6 bars after a momentum exit, max 4 wanted
 //      names, 500 bps slippage cap on every order. Sell proceeds never fund a same-reply
@@ -30,7 +31,7 @@ const PROBE_BPS = 600n; // 6% of equity per probe name
 const PROBE_SYMBOLS = ['SOL', 'JITOSOL', 'WETH'];
 const MAX_SLIPPAGE_BPS = 500;
 const STOP_NUM = 95n; // sell when close < 95% of peak close
-const EXIT_NUM = 995n; // momentum exit when 18-bar return < -0.5% (now*1000 < then*995)
+const EXIT_NUM = 990n; // momentum exit when 18-bar return < -1% (now*1000 < then*990); wider band, less fee churn
 const GUARDRAIL_FROM_BAR = 60;
 const GUARDRAIL_TARGET_ORDERS = 10;
 
@@ -143,7 +144,9 @@ await runBars({
         const r = b.now * a.then;
         return l > r ? -1 : l < r ? 1 : 0;
       });
-      const wanted = ranked.slice(0, TOP_N).filter((x) => x.now > x.then).map((x) => x.symbol);
+      // Entry hurdle: 18-bar return must clear +0.5%, not just be positive, so marginal
+      // names whose expected move is smaller than round-trip fees are not bought.
+      const wanted = ranked.slice(0, TOP_N).filter((x) => x.now * 1000n > x.then * 1005n).map((x) => x.symbol);
       const sells: OrderInput[] = [];
       for (const [symbol, pos] of state.positions) {
         if (wanted.includes(symbol)) continue;

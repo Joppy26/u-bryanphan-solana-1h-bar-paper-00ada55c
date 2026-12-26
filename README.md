@@ -24,12 +24,16 @@ clock or randomness: two runs on the same bars produce byte-identical replies.
    the rest in cash, so an uptrend from the open is not missed entirely while
    no full basket is committed before a trend is visible.
 2. **Momentum rotation (every 6 bars from bar 18):** rank the universe by
-   trailing 18-bar return using exact bigint comparison. The top 4 names with
-   a positive return are wanted; new entries are sized at 24% of equity (under
-   the 25% weight cap) against available cash. A held name outside the wanted
-   set is sold whole when its 18-bar return drops below -0.5% (hysteresis band
-   against churn). Entries decided on a bar with sells are queued to the next
-   bar, since sell proceeds cannot fund same-reply buys.
+   trailing 18-bar return using exact bigint comparison. The top 4 names whose
+   18-bar return clears +0.5% are wanted (a barely-positive name is not bought:
+   its expected move is smaller than round-trip fees); new entries are sized
+   at 24% of equity (under the 25% weight cap) against available cash. A held
+   name outside the wanted set is sold whole when its 18-bar return drops
+   below -1% (hysteresis band against churn). Entries decided on a bar with
+   sells are queued to the next bar, since sell proceeds cannot fund
+   same-reply buys. Both thresholds were revised after the first local grade
+   showed fees larger than net PnL; on the kit dev window the revision moved
+   net PnL from +44.77 to +139.47 USDC with fewer trades and lower drawdown.
 3. **Risk caps:** 5% trailing stop from each position's peak close, checked
    every bar; 12-bar cooldown after a stop-out, 6 bars after a momentum exit;
    at most 4 wanted names; 500 bps slippage cap on every order.
